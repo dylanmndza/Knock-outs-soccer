@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Copa Mundial 3D - Eliminatorias</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body { background: #0b132b; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD Superior */
+  #hud { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 14px; background: rgba(11, 19, 43, 0.85); border: 2px solid #3a506b; border-radius: 14px; padding: 8px 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 10; }
+  .team-box { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; letter-spacing: 0.5px; }
+  .color-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; }
+  .score-box { background: #1c2541; padding: 4px 14px; border-radius: 8px; font-size: 22px; font-weight: 900; color: #5bc0be; min-width: 75px; text-align: center; }
+  .timer-box { font-size: 14px; font-weight: 700; color: #ffd166; border-left: 1px solid #3a506b; padding-left: 12px; }
+  .stage-badge { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: #ef476f; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 1px; display: none; z-index: 10; }
+
+  /* Controles Táctiles / Mouse */
+  #controls { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 15; }
+  #joystick-zone { position: absolute; bottom: 25px; left: 25px; width: 140px; height: 140px; pointer-events: auto; }
+  #joystick-base { width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35); position: relative; margin: 10px; }
+  #joystick-stick { width: 52px; height: 52px; border-radius: 50%; background: rgba(91, 192, 190, 0.85); border: 2px solid #fff; position: absolute; top: 32px; left: 32px; transition: transform 0.05s linear; }
+
+  #action-buttons { position: absolute; bottom: 25px; right: 25px; width: 190px; height: 170px; pointer-events: auto; }
+  .act-btn { position: absolute; border-radius: 50%; border: 3px solid rgba(255,255,255,0.8); color: #fff; font-weight: 900; font-size: 13px; display: flex; align-items: center; justify-content: center; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.4); cursor: pointer; }
+  .act-btn:active { transform: scale(0.92); }
+  #btn-shoot { width: 72px; height: 72px; background: rgba(239, 71, 111, 0.88); bottom: 65px; right: 10px; font-size: 14px; }
+  #btn-pass { width: 64px; height: 64px; background: rgba(6, 214, 160, 0.88); bottom: 10px; right: 85px; }
+  #btn-skill { width: 62px; height: 62px; background: rgba(255, 209, 102, 0.9); color: #0b132b; bottom: 95px; right: 92px; }
+
+  /* Pantallas / Menús */
+  .overlay { position: absolute; inset: 0; background: rgba(11, 19, 43, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; z-index: 30; text-align: center; }
+  h1 { font-size: 32px; color: #5bc0be; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1.5px; }
+  p.sub { color: #cbd5e1; font-size: 14px; margin-bottom: 20px; max-width: 480px; }
+  .teams-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 520px; width: 100%; margin-bottom: 20px; }
+  .team-card { background: #1c2541; border: 2px solid #3a506b; border-radius: 12px; padding: 12px 6px; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .team-card:hover, .team-card.selected { border-color: #5bc0be; background: #263359; transform: translateY(-2px); }
+  .flag-circle { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; }
+  .team-name { font-weight: 800; font-size: 13px; }
+  .btn-primary { background: #06d6a0; color: #0b132b; border: none; padding: 14px 32px; border-radius: 30px; font-size: 16px; font-weight: 900; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 6px 20px rgba(6, 214, 160, 0.4); }
+  .btn-primary:active { transform: scale(0.96); }
+
+  /* Llaves del Torneo */
+  .bracket-box { background: #1c2541; border: 2px solid #3a506b; border-radius: 14px; padding: 16px; max-width: 500px; width: 100%; margin-bottom: 20px; }
+  .bracket-title { color: #ffd166; font-weight: 800; font-size: 15px; margin-bottom: 10px; text-transform: uppercase; }
+  .match-row { display: flex; justify-content: space-between; align-items: center; background: #0b132b; padding: 8px 14px; border-radius: 8px; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+  .match-row.highlight { border: 1.5px solid #5bc0be; background: #162244; }
+
+  /* Banner de Gol / Evento */
+  #banner { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.8); background: rgba(239, 71, 111, 0.95); color: #fff; font-size: 36px; font-weight: 900; padding: 14px 34px; border-radius: 16px; border: 3px solid #fff; opacity: 0; pointer-events: none; transition: 0.25s; z-index: 25; text-transform: uppercase; letter-spacing: 2px; }
+  #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="team-box"><span class="color-dot" id="hud-p-color"></span><span id="hud-p-name">MEX</span></div>
+  <div class="score-box"><span id="score-p">0</span> - <span id="score-cpu">0</span></div>
+  <div class="team-box"><span id="hud-c-name">ARG</span><span class="color-dot" id="hud-c-color"></span></div>
+  <div class="timer-box" id="timer">90'</div>
+</div>
+<div class="stage-badge" id="stage-badge">CUARTOS DE FINAL</div>
+
+<!-- Banner -->
+<div id="banner">¡GOOOOL!</div>
+
+<!-- Controles Táctiles -->
+<div id="controls">
+  <div id="joystick-zone">
+    <div id="joystick-base">
+      <div id="joystick-stick"></div>
+    </div>
+  </div>
+  <div id="action-buttons">
+    <div class="act-btn" id="btn-skill">REGATE</div>
+    <div class="act-btn" id="btn-shoot">TIRO</div>
+    <div class="act-btn" id="btn-pass">PASE /<br>BARRER</div>
+  </div>
+</div>
+
+<!-- Pantalla Selección -->
+<div class="overlay" id="screen-select">
+  <h1>Copa Mundial 3D</h1>
+  <p class="sub">Elige tu selección para jugar Cuartos de Final, Semifinal y Gran Final. Controles 100% táctiles.</p>
+  <div class="teams-grid" id="teams-grid"></div>
+  <button class="btn-primary" id="btn-start-tourney">Iniciar Eliminatorias</button>
+</div>
+
+<!-- Pantalla Llaves -->
+<div class="overlay" id="screen-bracket" style="display:none;">
+  <h1 id="bracket-header">Cuartos de Final</h1>
+  <p class="sub" id="bracket-sub">Gana el partido para avanzar a la siguiente ronda</p>
+  <div class="bracket-box" id="bracket-list"></div>
+  <button class="btn-primary" id="btn-play-match">Jugar Partido</button>
+</div>
+
+<script>
+// === CONFIGURACIÓN DE SELECCIONES ===
+const TEAMS = [
+  { id: 'MEX', name: 'México', color: '#006847', sec: '#ffffff' },
+  { id: 'ARG', name: 'Argentina', color: '#74acdf', sec: '#ffffff' },
+  { id: 'BRA', name: 'Brasil', color: '#ffdf00', sec: '#009c3b' },
+  { id: 'ESP', name: 'España', color: '#aa151b', sec: '#f1bf00' },
+  { id: 'FRA', name: 'Francia', color: '#002395', sec: '#ed2939' },
+  { id: 'ALE', name: 'Alemania', color: '#f8fafc', sec: '#111827' },
+  { id: 'JPN', name: 'Japón', color: '#1d4ed8', sec: '#ffffff' },
+  { id: 'USA', name: 'EE. UU.', color: '#ef4444', sec: '#1e3a8a' }
+];
+
+let selectedTeam = TEAMS[0];
+let tournament = { round: 0, matches: [], playerAlive: true }; // 0: Cuartos, 1: Semis, 2: Final
+const ROUND_NAMES = ['Cuartos de Final', 'Semifinales', 'Gran Final'];
+
+// === MOTOR 3D LIGERO CON PROYECCIÓN PERSPECTIVA (60 FPS SIN LAG) ===
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; });
+
+// Dimensiones del campo en unidades 3D (X: ancho -50 a 50, Z: largo -32 a 32)
+const FIELD_W = 52;
+const FIELD_H = 32;
+const GOAL_W = 9.5;
+const GOAL_H = 4.2;
+
+function project3D(x, y, z) {
+  // Cámara elevada mostrando toda la cancha en perspectiva 3D
+  const camY = 58;
+  const camZ = 48;
+  const fov = Math.min(W, H * 1.35) * 0.92;
+  const dz = camZ - z;
+  const dy = camY - y;
+  const dist = Math.max(15, dz * 0.72 + dy * 0.68);
+  const scale = fov / dist;
+  const sx = W * 0.5 + x * scale;
+  const sy = H * 0.47 + (z * 0.68 - y * 0.75) * scale;
+  return { x: sx, y: sy, s: scale };
+}
+
+// === ESTADO DEL PARTIDO ===
+let gameState = 'MENU'; // MENU, PLAYING, GOAL_PAUSE, OVER
+let matchTime = 0; // 0 a 90 minutos simulados (en ~75 segundos reales)
+let scoreP = 0, scoreC = 0;
+let currentOpponent = TEAMS[1];
+let players = [];
+let ball = { x: 0, y: 0.7, z: 0, vx: 0, vy: 0, vz: 0, owner: null, radius: 0.7 };
+let controlledPlayer = null;
+let bannerTimeout = null;
+
+function showBanner(text, color = '#ef476f') {
+  const b = document.getElementById('banner');
+  b.textContent = text;
+  b.style.background = color;
+  b.classList.add('show');
+  clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => b.classList.remove('show'), 1400);
+}
+
+// === INICIALIZAR SELECCIÓN UI ===
+const grid = document.getElementById('teams-grid');
+TEAMS.forEach((t, idx) => {
+  const card = document.createElement('div');
+  card.className = 'team-card' + (idx === 0 ? ' selected' : '');
+  card.innerHTML = `<div class="flag-circle" style="background:linear-gradient(135deg, ${t.color} 55%, ${t.sec} 55%)"></div><div class="team-name">${t.name}</div>`;
+  card.onclick = () => {
+    document.querySelectorAll('.team-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedTeam = t;
+  };
+  grid.appendChild(card);
+});
+
+document.getElementById('btn-start-tourney').onclick = () => {
+  startTournament();
+};
+
+function startTournament() {
+  const pool = [...TEAMS].filter(t => t.id !== selectedTeam.id).sort(() => Math.random() - 0.5);
+  tournament = {
+    round: 0,
+    playerAlive: true,
+    matches: [
+      { t1: selectedTeam, t2: pool[0], s1: null, s2: null, isPlayer: true },
+      { t1: pool[1], t2: pool[2], s1: null, s2: null, isPlayer: false },
+      { t1: pool[3], t2: pool[4], s1: null, s2: null, isPlayer: false },
+      { t1: pool[5], t2: pool[6], s1: null, s2: null, isPlayer: false }
+    ]
+  };
+  document.getElementById('screen-select').style.display = 'none';
+  openBracketScreen();
+}
+
+function openBracketScreen() {
+  gameState = 'MENU';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('stage-badge').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+
+  const scr = document.getElementById('screen-bracket');
+  scr.style.display = 'flex';
+  const hdr = document.getElementById('bracket-header');
+  const sub = document.getElementById('bracket-sub');
+  const list = document.getElementById('bracket-list');
+  const btn = document.getElementById('btn-play-match');
+
+  list.innerHTML = `<div class="bracket-title">${ROUND_NAMES[tournament.round]}</div>`;
+  tournament.matches.forEach(m => {
+    const scoreTxt = m.s1 !== null ? `${m.s1} - ${m.s2}` : 'VS';
+    list.innerHTML += `<div class="match-row ${m.isPlayer ? 'highlight' : ''}">
+      <span>${m.t1.name}</span><span>${scoreTxt}</span><span>${m.t2.name}</span>
+    </div>`;
+  });
+
+  if (!tournament.playerAlive) {
+    hdr.textContent = 'Eliminado del Torneo';
+    sub.textContent = `Caíste en ${ROUND_NAMES[tournament.round]}. ¡Inténtalo de nuevo!`;
+    btn.textContent = 'Nuevo Torneo';
+    btn.onclick = () => { scr.style.display = 'none'; document.getElementById('screen-select').style.display = 'flex'; };
+  } else if (tournament.round === 3) {
+    hdr.textContent = '¡CAMPEÓN MUNDIAL!';
+    sub.textContent = `${selectedTeam.name} conquistó la Copa Mundial 3D.`;
+    btn.textContent = 'Jugar Otro Torneo';
+    btn.onclick = () => { scr.style.display = 'none'; document.getElementById('screen-select').style.display = 'flex'; };
+  } else {
+    hdr.textContent = ROUND_NAMES[tournament.round];
+    const pm = tournament.matches.find(m => m.isPlayer);
+    currentOpponent = pm.t2;
+    sub.textContent = `Siguiente rival: ${currentOpponent.name}`;
+    btn.textContent = 'Jugar Partido';
+    btn.onclick = () => { scr.style.display = 'none'; startMatch(); };
+  }
+}
+
+// === INICIAR PARTIDO ===
+function startMatch() {
+  scoreP = 0; scoreC = 0; matchTime = 0;
+  document.getElementById('hud-p-name').textContent = selectedTeam.id;
+  document.getElementById('hud-p-color').style.background = selectedTeam.color;
+  document.getElementById('hud-c-name').textContent = currentOpponent.id;
+  document.getElementById('hud-c-color').style.background = currentOpponent.color;
+  document.getElementById('stage-badge').textContent = ROUND_NAMES[tournament.round];
+  updateHUD();
+
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('stage-badge').style.display = 'block';
+  document.getElementById('controls').style.display = 'block';
+
+  setupPositions(true);
+  gameState = 'PLAYING';
+}
+
+function setupPositions(playerKickoff) {
+  players = [];
+  // Equipo Jugador (Ataca hacia la derecha +X, defiende izquierda -X) - 5 vs 5 dinámico para visión total
+  const pForm = [
+    { role: 'GK', x: -FIELD_W + 2.5, z: 0 },
+    { role: 'DEF', x: -24, z: -12 },
+    { role: 'DEF', x: -24, z: 12 },
+    { role: 'MID', x: -8, z: -8 },
+    { role: 'FWD', x: playerKickoff ? -1.5 : -10, z: 0 }
+  ];
+  // Equipo CPU (Ataca hacia -X, defiende +X)
+  const cForm = [
+    { role: 'GK', x: FIELD_W - 2.5, z: 0 },
+    { role: 'DEF', x: 24, z: -12 },
+    { role: 'DEF', x: 24, z: 12 },
+    { role: 'MID', x: 8, z: 8 },
+    { role: 'FWD', x: !playerKickoff ? 1.5 : 10, z: 0 }
+  ];
+
+  pForm.forEach((pos, i) => {
+    players.push({
+      id: 'P' + i, team: 'P', role: pos.role,
+      x: pos.x, z: pos.z, homeX: pos.x, homeZ: pos.z,
+      vx: 0, vz: 0, dirX: 1, dirZ: 0,
+      skillTimer: 0, stunTimer: 0,
+      color: selectedTeam.color, sec: selectedTeam.sec
+    });
+  });
+
+  cForm.forEach((pos, i) => {
+    players.push({
+      id: 'C' + i, team: 'C', role: pos.role,
+      x: pos.x, z: pos.z, homeX: pos.x, homeZ: pos.z,
+      vx: 0, vz: 0, dirX: -1, dirZ: 0,
+      skillTimer: 0, stunTimer: 0,
+      color: currentOpponent.color, sec: currentOpponent.sec
+    });
+  });
+
+  ball = { x: 0, y: 0.7, z: 0, vx: 0, vy: 0, vz: 0, owner: null, radius: 0.7 };
+  controlledPlayer = players[4]; // Delantero listo para sacar
+  if (playerKickoff) {
+    ball.owner = controlledPlayer;
+  } else {
+    ball.owner = players[9];
+  }
+}
+
+function updateHUD() {
+  document.getElementById('score-p').textContent = scoreP;
+  document.getElementById('score-cpu').textContent = scoreC;
+  document.getElementById('timer').textContent = Math.min(90, Math.floor(matchTime)) + "'";
+}
+
+// === CONTROLES TÁCTILES (JOYSTICK + BOTONES) ===
+let joy = { active: false, dx: 0, dy: 0, id: null };
+const joyZone = document.getElementById('joystick-zone');
+const joyStick = document.getElementById('joystick-stick');
+
+function handleJoyMove(clientX, clientY) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  const maxR = 42;
+  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+  joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  joy.dx = dist > 6 ? dx / maxR : 0;
+  joy.dy = dist > 6 ? dy / maxR : 0;
+}
+
+joyZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joy.active = true; joy.id = t.identifier;
+  handleJoyMove(t.clientX, t.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.identifier === joy.id) handleJoyMove(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+const resetJoy = () => { joy.active = false; joy.dx = 0; joy.dy = 0; joy.id = null; joyStick.style.transform = 'translate(0px, 0px)'; };
+joyZone.addEventListener('touchend', resetJoy);
+joyZone.addEventListener('touchcancel', resetJoy);
+
+// Soporte también para mouse/trackpad en iPad o PC sin teclado
+joyZone.addEventListener('mousedown', e => { joy.active = true; handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mousemove', e => { if (joy.active && joy.id === null) handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { if (joy.id === null) resetJoy(); });
+
+// Botón REGATE (Sprint + Gambeta que esquiva rivales cercanos)
+document.getElementById('btn-skill').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (gameState !== 'PLAYING' || !controlledPlayer) return;
+  if (controlledPlayer.skillTimer <= 0) {
+    controlledPlayer.skillTimer = 0.55; // Impulso de regate 360 / bicicleta
+    // Aturde levemente a defensas muy pegados si lleva el balón
+    if (ball.owner === controlledPlayer) {
+      players.forEach(opp => {
+        if (opp.team === 'C' && Math.hypot(opp.x - controlledPlayer.x, opp.z - controlledPlayer.z) < 4.5) {
+          opp.stunTimer = 0.7;
+        }
+      });
+    }
+  }
+});
+
+// Botón PASE / BARRER (En ataque pasa al mejor compañero; en defensa cambia de jugador y barre)
+document.getElementById('btn-pass').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (gameState !== 'PLAYING' || !controlledPlayer) return;
+  if (ball.owner === controlledPlayer) {
+    // Buscar compañero mejor ubicado hacia adelante o según joystick
+    let bestMate = null, bestScore = -999;
+    const aimX = (joy.dx !== 0 || joy.dy !== 0) ? joy.dx : controlledPlayer.dirX;
+    const aimZ = (joy.dx !== 0 || joy.dy !== 0) ? joy.dy : controlledPlayer.dirZ;
+
+    players.forEach(mate => {
+      if (mate.team === 'P' && mate !== controlledPlayer && mate.role !== 'GK') {
+        const vx = mate.x - controlledPlayer.x;
+        const vz = mate.z - controlledPlayer.z;
+        const dist = Math.hypot(vx, vz);
+        if (dist > 3) {
+          const align = (vx / dist) * aimX + (vz / dist) * aimZ;
+          const score = align * 20 - dist * 0.25 + (mate.x * 0.15);
+          if (score > bestScore) { bestScore = score; bestMate = mate; }
+        }
+      }
+    });
+
+    if (bestMate) {
+      const dx = bestMate.x - ball.x;
+      const dz = bestMate.z - ball.z;
+      const dist = Math.hypot(dx, dz);
+      const speed = Math.min(46, Math.max(26, dist * 1.45));
+      ball.owner = null;
+      ball.vx = (dx / dist) * speed;
+      ball.vz = (dz / dist) * speed;
+      ball.vy = 2.2;
+      controlledPlayer = bestMate; // Cambia automáticamente al receptor
+    }
+  } else {
+    // Modo Defensa: cambiar al jugador más cercano al balón y hacer entrada/barrida
+    selectClosestDefender();
+    controlledPlayer.skillTimer = 0.4; // Impulso de barrida defensiva
+  }
+});
+
+// Botón TIRO A PORTERÍA (o despeje en defensa)
+document.getElementById('btn-shoot').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (gameState !== 'PLAYING' || !controlledPlayer) return;
+  if (ball.owner === controlledPlayer) {
+    // Apuntar al arco rival (+X = FIELD_W) con ligera dirección del joystick
+    const targetZ = Math.max(-GOAL_W * 0.82, Math.min(GOAL_W * 0.82, controlledPlayer.z * 0.4 + joy.dy * 7.5));
+    const dx = FIELD_W - ball.x;
+    const dz = targetZ - ball.z;
+    const dist = Math.hypot(dx, dz);
+    const shotPower = 54;
+    ball.owner = null;
+    ball.vx = (dx / dist) * shotPower;
+    ball.vz = (dz / dist) * shotPower;
+    ball.vy = 5.5 + Math.random() * 2.5;
+  } else {
+    selectClosestDefender();
+  }
+});
+
+function selectClosestDefender() {
+  let best = null, minD = 999;
+  players.forEach(p => {
+    if (p.team === 'P' && p.role !== 'GK') {
+      const d = Math.hypot(p.x - ball.x, p.z - ball.z);
+      if (d < minD) { minD = d; best = p; }
+    }
+  });
+  if (best) controlledPlayer = best;
+}
+
+// === LÓGICA DE ACTUALIZACIÓN (FÍSICA E IA) ===
+let lastTime = performance.now();
+function update(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  // Reloj del partido (90 mins en ~72s)
+  matchTime += dt * 1.25;
+  updateHUD();
+
+  if (matchTime >= 90) {
+    if (scoreP === scoreC) {
+      // Gol de oro / Tiempo extra rápido si empatan
+      showBanner('¡TIEMPO EXTRA - GOL DE ORO!', '#ffd166');
+      matchTime = 89.5;
+    } else {
+      endMatch();
+      return;
+    }
+  }
+
+  // Cambiar automáticamente de jugador en defensa si el balón está lejos del controlado
+  if (ball.owner?.team !== 'P') {
+    const currD = Math.hypot(controlledPlayer.x - ball.x, controlledPlayer.z - ball.z);
+    players.forEach(p => {
+      if (p.team === 'P' && p.role !== 'GK') {
+        const d = Math.hypot(p.x - ball.x, p.z - ball.z);
+        if (d < currD - 6) controlledPlayer = p;
+      }
+    });
+  }
+
+  // Actualizar jugadores
+  players.forEach(p => {
+    if (p.skillTimer > 0) p.skillTimer -= dt;
+    if (p.stunTimer > 0) { p.stunTimer -= dt; return; }
+
+    let moveX = 0, moveZ = 0;
+    let speed = p.role === 'GK' ? 14.5 : 16.5;
+    if (p.skillTimer > 0) speed *= 1.48;
+
+    if (p === controlledPlayer && p.role !== 'GK') {
+      moveX = joy.dx;
+      moveZ = joy.dy;
+    } else if (p.role === 'GK') {
+      // Portero cubre el arco en Z y sale si el balón entra al área chica
+      const goalX = p.team === 'P' ? -FIELD_W + 2.2 : FIELD_W - 2.2;
+      const targetZ = Math.max(-GOAL_W + 1.2, Math.min(GOAL_W - 1.2, ball.z * 0.85));
+      const inBox = (p.team === 'P' && ball.x < -FIELD_W + 11) || (p.team === 'C' && ball.x > FIELD_W - 11);
+      const tx = inBox ? (goalX + ball.x) * 0.5 : goalX;
+      const dx = tx - p.x, dz = targetZ - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.4) { moveX = dx / d; moveZ = dz / d; }
+    } else {
+      // IA de compañeros y rivales
+      const isAttacking = (ball.owner && ball.owner.team === p.team);
+      const isChaser = !isAttacking && isClosestToBall(p);
+
+      if (isChaser) {
+        // Presionar el balón
+        const dx = ball.x - p.x, dz = ball.z - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.3) { moveX = dx / d; moveZ = dz / d; }
+      } else if (ball.owner === p && p.team === 'C') {
+        // IA Rival con el balón: avanza hacia portería izquierda (-FIELD_W)
+        const distGoal = Math.hypot(-FIELD_W - p.x, 0 - p.z);
+        if (distGoal < 24 && Math.random() < 0.035) {
+          // Disparar a portería del jugador
+          const tz = (Math.random() - 0.5) * (GOAL_W * 1.5);
+          const dx = -FIELD_W - ball.x, dz = tz - ball.z;
+          const d = Math.hypot(dx, dz);
+          ball.owner = null;
+          ball.vx = (dx / d) * (44 + tournament.round * 4);
+          ball.vz = (dz / d) * (44 + tournament.round * 4);
+          ball.vy = 5.0;
+        } else if (Math.random() < 0.015) {
+          // Pasar a otro atacante CPU
+          const mate = players.find(m => m.team === 'C' && m !== p && m.role !== 'GK' && m.x < p.x);
+          if (mate) {
+            const dx = mate.x - ball.x, dz = mate.z - ball.z;
+            const d = Math.hypot(dx, dz);
+            ball.owner = null;
+            ball.vx = (dx / d) * 32; ball.vz = (dz / d) * 32; ball.vy = 2;
+          }
+        } else {
+          // Conducir y esquivar ligeramente
+          const evadeZ = Math.sin(matchTime * 2 + p.homeZ) * 0.45;
+          moveX = -0.92; moveZ = evadeZ;
+          speed *= (0.88 + tournament.round * 0.06);
+        }
+      } else {
+        // Desmarque o repliegue táctico
+        const shiftX = ball.x * 0.45;
+        const tx = Math.max(-FIELD_W + 6, Math.min(FIELD_W - 6, p.homeX + shiftX));
+        const tz = p.homeZ + ball.z * 0.25;
+        const dx = tx - p.x, dz = tz - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1.2) { moveX = (dx / d) * 0.75; moveZ = (dz / d) * 0.75; }
+      }
+    }
+
+    p.x += moveX * speed * dt;
+    p.z += moveZ * speed * dt;
+    p.x = Math.max(-FIELD_W + 1, Math.min(FIELD_W - 1, p.x));
+    p.z = Math.max(-FIELD_H + 1, Math.min(FIELD_H - 1, p.z));
+
+    if (Math.hypot(moveX, moveZ) > 0.1) {
+      p.dirX = moveX; p.dirZ = moveZ;
+    }
+
+    // Interacción jugador - balón (control o robo)
+    const distBall = Math.hypot(p.x - ball.x, p.z - ball.z);
+    if (distBall < 1.85 && ball.y < 2.6) {
+      if (!ball.owner) {
+        ball.owner = p;
+        if (p.team === 'P') controlledPlayer = p;
+      } else if (ball.owner.team !== p.team && ball.owner.skillTimer <= 0.15) {
+        // Robo de balón si el poseedor no está haciendo regate activo
+        ball.owner.stunTimer = 0.45;
+        ball.owner = p;
+        if (p.team === 'P') controlledPlayer = p;
+      }
+    }
+  });
+
+  // Física del balón
+  if (ball.owner) {
+    const norm = Math.hypot(ball.owner.dirX, ball.owner.dirZ) || 1;
+    const dribbleOffset = ball.owner.skillTimer > 0 ? Math.sin(ball.owner.skillTimer * 25) * 0.8 : 0;
+    ball.x = ball.owner.x + (ball.owner.dirX / norm) * 1.35 - (ball.owner.dirZ / norm) * dribbleOffset;
+    ball.z = ball.owner.z + (ball.owner.dirZ / norm) * 1.35 + (ball.owner.dirX / norm) * dribbleOffset;
+    ball.y = 0.7;
+    ball.vx = 0; ball.vy = 0; ball.vz = 0;
+  } else {
+    ball.x += ball.vx * dt;
+    ball.z += ball.vz * dt;
+    ball.y += ball.vy * dt;
+    if (ball.y > 0.7) {
+      ball.vy -= 18 * dt;
+    } else {
+      ball.y = 0.7;
+      ball.vy = 0;
+      ball.vx *= Math.pow(0.28, dt);
+      ball.vz *= Math.pow(0.28, dt);
+    }
+
+    // Rebotes en bandas laterales
+    if (Math.abs(ball.z) > FIELD_H) {
+      ball.z = Math.sign(ball.z) * FIELD_H;
+      ball.vz *= -0.75;
+    }
+
+    // Detección de GOL o rebote en línea de fondo
+    if (Math.abs(ball.x) > FIELD_W) {
+      if (Math.abs(ball.z) < GOAL_W && ball.y < GOAL_H) {
+        const playerScored = ball.x > 0;
+        handleGoal(playerScored);
+        return;
+      } else {
+        ball.x = Math.sign(ball.x) * FIELD_W;
+        ball.vx *= -0.65;
+      }
+    }
+  }
+}
+
+function isClosestToBall(player) {
+  let minD = 999, best = null;
+  players.forEach(p => {
+    if (p.team === player.team && p.role !== 'GK') {
+      const d = Math.hypot(p.x - ball.x, p.z - ball.z);
+      if (d < minD) { minD = d; best = p; }
+    }
+  });
+  return best === player;
+}
+
+function handleGoal(playerScored) {
+  gameState = 'GOAL_PAUSE';
+  if (playerScored) {
+    scoreP++;
+    showBanner('¡GOOOOL DE ' + selectedTeam.name.toUpperCase() + '!', '#06d6a0');
+  } else {
+    scoreC++;
+    showBanner('GOL DE ' + currentOpponent.name.toUpperCase(), '#ef476f');
+  }
+  updateHUD();
+  setTimeout(() => {
+    if (gameState === 'GOAL_PAUSE') {
+      setupPositions(!playerScored);
+      gameState = 'PLAYING';
+    }
+  }, 1700);
+}
+
+function endMatch() {
+  gameState = 'OVER';
+  const pm = tournament.matches.find(m => m.isPlayer);
+  pm.s1 = scoreP; pm.s2 = scoreC;
+  tournament.playerAlive = scoreP > scoreC;
+
+  // Simular resultados de las otras llaves de la ronda
+  tournament.matches.forEach(m => {
+    if (!m.isPlayer) {
+      let a = Math.floor(Math.random() * 4);
+      let b = Math.floor(Math.random() * 4);
+      if (a === b) a++;
+      m.s1 = a; m.s2 = b;
+    }
+  });
+
+  setTimeout(() => {
+    if (tournament.playerAlive) {
+      if (tournament.round < 2) {
+        // Armar cruces de la siguiente ronda
+        const winners = tournament.matches.map(m => m.s1 > m.s2 ? m.t1 : m.t2);
+        tournament.round++;
+        const nextMatches = [];
+        for (let i = 0; i < winners.length; i += 2) {
+          const w1 = winners[i], w2 = winners[i + 1];
+          const isP = (w1.id === selectedTeam.id || w2.id === selectedTeam.id);
+          nextMatches.push({
+            t1: isP ? selectedTeam : w1,
+            t2: isP ? (w1.id === selectedTeam.id ? w2 : w1) : w2,
+            s1: null, s2: null, isPlayer: isP
+          });
+        }
+        tournament.matches = nextMatches;
+      } else {
+        tournament.round = 3; // Campeón
+      }
+    }
+    openBracketScreen();
+  }, 1200);
+}
+
+// === RENDERIZADO 3D DEL ESTADIO, JUGADORES Y BALÓN ===
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Fondo estadio oscuro
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#091124');
+  bg.addColorStop(1, '#132240');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Esquinas de la cancha 3D
+  const tl = project3D(-FIELD_W, 0, -FIELD_H);
+  const tr = project3D(FIELD_W, 0, -FIELD_H);
+  const br = project3D(FIELD_W, 0, FIELD_H);
+  const bl = project3D(-FIELD_W, 0, FIELD_H);
+
+  // Césped con franjas alternas
+  const stripes = 10;
+  for (let i = 0; i < stripes; i++) {
+    const x1 = -FIELD_W + (i * (FIELD_W * 2)) / stripes;
+    const x2 = -FIELD_W + ((i + 1) * (FIELD_W * 2)) / stripes;
+    const p1 = project3D(x1, 0, -FIELD_H), p2 = project3D(x2, 0, -FIELD_H);
+    const p3 = project3D(x2, 0, FIELD_H), p4 = project3D(x1, 0, FIELD_H);
+    ctx.fillStyle = i % 2 === 0 ? '#2b8a3e' : '#329d47';
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Líneas blancas de la cancha
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y);
+  ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+  ctx.closePath(); ctx.stroke();
+
+  // Línea media y círculo central
+  const mt = project3D(0, 0, -FIELD_H), mb = project3D(0, 0, FIELD_H);
+  ctx.beginPath(); ctx.moveTo(mt.x, mt.y); ctx.lineTo(mb.x, mb.y); ctx.stroke();
+
+  ctx.beginPath();
+  for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.25) {
+    const cp = project3D(Math.cos(a) * 9, 0, Math.sin(a) * 9);
+    a === 0 ? ctx.moveTo(cp.x, cp.y) : ctx.lineTo(cp.x, cp.y);
+  }
+  ctx.stroke();
+
+  // Áreas grandes
+  [-1, 1].forEach(side => {
+    const xOut = side * FIELD_W, xIn = side * (FIELD_W - 14);
+    const a1 = project3D(xOut, 0, -16), a2 = project3D(xIn, 0, -16);
+    const a3 = project3D(xIn, 0, 16), a4 = project3D(xOut, 0, 16);
+    ctx.beginPath();
+    ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y);
+    ctx.lineTo(a3.x, a3.y); ctx.lineTo(a4.x, a4.y);
+    ctx.stroke();
+  });
+
+  // Portería trasera (la superior en perspectiva) y delantera ordenadas por Z
+  drawGoal(-1);
+  drawGoal(1);
+
+  // Ordenar entidades (jugadores + balón) por profundidad Z para efecto 3D real
+  const renderList = [
+    ...players.map(p => ({ type: 'player', z: p.z, obj: p })),
+    { type: 'ball', z: ball.z, obj: ball }
+  ].sort((a, b) => a.z - b.z);
+
+  renderList.forEach(item => {
+    if (item.type === 'player') drawPlayer(item.obj);
+    else drawBall(item.obj);
+  });
+}
+
+function drawGoal(side) {
+  const gx = side * FIELD_W;
+  const gxBack = side * (FIELD_W + 3.5);
+  const b1 = project3D(gx, 0, -GOAL_W), b2 = project3D(gx, 0, GOAL_W);
+  const t1 = project3D(gx, GOAL_H, -GOAL_W), t2 = project3D(gx, GOAL_H, GOAL_W);
+  const bk1 = project3D(gxBack, 0, -GOAL_W), bk2 = project3D(gxBack, 0, GOAL_W);
+  const tk1 = project3D(gxBack, GOAL_H * 0.85, -GOAL_W), tk2 = project3D(gxBack, GOAL_H * 0.85, GOAL_W);
+
+  // Red semitransparente
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y);
+  ctx.lineTo(tk2.x, tk2.y); ctx.lineTo(tk1.x, tk1.y);
+  ctx.closePath(); ctx.fill();
+
+  // Postes blancos 3D
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y);
+  ctx.lineTo(t2.x, t2.y); ctx.lineTo(b2.x, b2.y);
+  ctx.stroke();
+
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(t1.x, t1.y); ctx.lineTo(tk1.x, tk1.y); ctx.lineTo(bk1.x, bk1.y); ctx.lineTo(b1.x, b1.y);
+  ctx.moveTo(t2.x, t2.y); ctx.lineTo(tk2.x, tk2.y); ctx.lineTo(bk2.x, bk2.y); ctx.lineTo(b2.x, b2.y);
+  ctx.moveTo(tk1.x, tk1.y); ctx.lineTo(tk2.x, tk2.y);
+  ctx.stroke();
+}
+
+function drawPlayer(p) {
+  const base = project3D(p.x, 0, p.z);
+  const head = project3D(p.x, 3.1, p.z);
+  const r = Math.max(5, base.s * 0.85);
+
+  // Sombra en el césped
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(base.x, base.y, r * 1.1, r * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Aro indicador del jugador controlado
+  if (p === controlledPlayer) {
+    ctx.strokeStyle = p.skillTimer > 0 ? '#ffd166' : '#5bc0be';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y, r * 1.65, r * 0.85, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Cuerpo 3D (camiseta)
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.roundRect(base.x - r * 0.85, head.y + r * 0.4, r * 1.7, base.y - head.y - r * 0.3, 4);
+  ctx.fill();
+  ctx.strokeStyle = p.sec;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Cabeza
+  ctx.fillStyle = '#f1c27d';
+  ctx.beginPath();
+  ctx.arc(head.x, head.y + r * 0.25, r * 0.58, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBall(b) {
+  const shadow = project3D(b.x, 0, b.z);
+  const pos = project3D(b.x, b.y, b.z);
+  const r = Math.max(4, pos.s * 0.62);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(shadow.x, shadow.y, r * 0.95, r * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+// === BUCLE PRINCIPAL A 60 FPS ===
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
